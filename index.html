@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クイック撮影アップローダー</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6f8;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        h1 {
+            font-size: 1.25rem;
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .btn-camera-action {
+            display: block;
+            width: 100%;
+            background: #3b82f6;
+            color: white;
+            padding: 16px 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            box-sizing: border-box;
+            font-size: 1.05rem;
+            border: none;
+            text-align: center;
+        }
+        .preview-container {
+            text-align: center;
+            margin-top: 20px;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .preview-img {
+            width: 100%;
+            max-height: 400px;
+            object-fit: contain;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #000;
+        }
+        .file-name-preview {
+            margin-top: 8px;
+            font-size: 0.85rem;
+            color: #64748b;
+            word-break: break-all;
+        }
+        .btn-submit {
+            display: none;
+            width: 100%;
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>写真撮影・共有</h1>
+
+    <label class="btn-camera-action">
+        📷 パシャっと撮影
+        <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(event)">
+    </label>
+
+    <div id="previewContainer" class="preview-container">
+        <img id="preview" class="preview-img" alt="撮影プレビュー">
+        <div id="fileNamePreview" class="file-name-preview"></div>
+    </div>
+
+    <button id="shareBtn" class="btn-submit" onclick="shareToDrive()">共有メニューを開く</button>
+</div>
+
+<script>
+    let activeFile = null;
+
+    function formatDateTime(date = new Date()) {
+        const pad = (n) => String(n).padStart(2, '0');
+        const yyyy = date.getFullYear();
+        const MM = pad(date.getMonth() + 1);
+        const dd = pad(date.getDate());
+        const HH = pad(date.getHours());
+        const mm = pad(date.getMinutes());
+        const ss = pad(date.getSeconds());
+        return `${yyyy}-${MM}-${dd}_${HH}-${mm}-${ss}`;
+    }
+
+    function handleImage(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        activeFile = file;
+
+        const preview = document.getElementById('preview');
+        const previewContainer = document.getElementById('previewContainer');
+        const fileNamePreview = document.getElementById('fileNamePreview');
+        const shareBtn = document.getElementById('shareBtn');
+
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const previewName = `${formatDateTime()}.${ext}`;
+
+        preview.src = URL.createObjectURL(file);
+        previewContainer.style.display = 'block';
+        fileNamePreview.textContent = `ファイル名予定: ${previewName}`;
+        shareBtn.style.display = 'block';
+
+        // 同じファイルを連続で扱えるように入力値をリセット
+        event.target.value = '';
+    }
+
+    async function shareToDrive() {
+        if (!activeFile) {
+            alert('先に撮影してください');
+            return;
+        }
+
+        const ext = (activeFile.name.split('.').pop() || 'jpg').toLowerCase();
+        const fileName = `${formatDateTime()}.${ext}`;
+        const renamedFile = new File([activeFile], fileName, { type: activeFile.type || 'image/jpeg' });
+
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [renamedFile] }))) {
+            try {
+                await navigator.share({
+                    files: [renamedFile],
+                });
+                return;
+            } catch (error) {
+                console.log('共有がキャンセルされました', error);
+                return;
+            }
+        }
+
+        // 共有非対応ブラウザ向けのフォールバック
+        const url = URL.createObjectURL(renamedFile);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
+</html>
